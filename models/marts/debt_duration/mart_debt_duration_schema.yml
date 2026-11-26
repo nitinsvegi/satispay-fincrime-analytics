@@ -1,0 +1,83 @@
+
+version: 2
+
+models:
+
+
+  # --------------------------------------
+  # mart_debt_duration
+  # --------------------------------------
+  - name: mart_debt_duration
+    description: >
+      Identifies consecutive periods during which a consumer's true wallet balance remains negative and calculates the duration of each debt episode.
+      Excludes the temporary impact of failed recovery credits through the reconstructed true wallet balance.
+      Supports both completed and ongoing debt episodes and identifies episodes whose original start cannot be established from the available history.
+
+    config:
+      meta:
+        grain:
+          - consumer_id
+          - wallet_id
+          - debt_episode_id
+
+    columns:
+      - name: consumer_id
+        description: Unique identifier of the consumer.
+        data_type: STRING
+        data_tests:
+          - not_null
+
+      - name: wallet_id
+        description: Unique identifier of the consumer's wallet.
+        data_type: STRING
+        data_tests:
+          - not_null
+
+      - name: currency
+        description: Currency of the wallet balance.
+        data_type: STRING
+        data_tests:
+          - not_null
+
+      - name: debt_episode_id
+        description: >
+          Sequential identifier of each debt episode within a consumer's wallet, ordered by the episode start timestamp.
+        data_type: INT64
+        data_tests:
+          - not_null
+
+      - name: episode_start_timestamp
+        description: >
+          Timestamp at which the true wallet balance first became negative within the observed debt episode.
+        data_type: TIMESTAMP
+        data_tests:
+          - not_null
+
+      - name: episode_end_timestamp
+        description: >
+          Timestamp at which the true wallet balance returned to zero or above. 
+          Remains NULL for ongoing debt episodes.
+        data_type: TIMESTAMP
+
+      - name: is_start_truncated
+        description: >
+          Indicates whether the debt episode was already active at the beginning of the available wallet balance history.
+        data_type: BOOL
+        data_tests:
+          - not_null
+
+      - name: is_ongoing
+        description: >
+          Indicates whether the debt episode remains active based on an open-ended negative wallet balance state.
+        data_type: BOOL
+        data_tests:
+          - not_null
+
+      - name: duration_days
+        description: >
+          Observed elapsed duration of the debt episode in fractional days. For ongoing episodes, the duration is calculated 
+          up to the model execution timestamp. 
+          For truncated episodes, the duration represents the minimum observed debt duration.
+        data_type: NUMERIC(38,9)
+        data_tests:
+          - not_null

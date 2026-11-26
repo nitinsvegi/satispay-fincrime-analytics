@@ -1,0 +1,81 @@
+version: 2
+
+models:
+
+  # --------------------------------------
+  # int_wallet_balance_history
+  # --------------------------------------
+  - name: int_wallet_balance_history
+    description: >
+      Consolidated wallet balance history across both FinCrime challenges. 
+      Provides standardized historical balance states, previous balances and balance changes as a reusable foundation
+      for debt duration and debt attribution analysis.
+      
+    config:
+      meta:
+        grain:
+          - source_dataset
+          - consumer_id
+          - wallet_id
+          - from_date
+
+    columns:
+      - name: source_dataset
+        description: Identifies the originating FinCrime challenge.
+        data_type: STRING
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ['challenge_1', 'challenge_2']
+
+      - name: consumer_id
+        description: Unique identifier of the consumer.
+        data_type: STRING
+        data_tests:
+          - not_null
+
+      - name: wallet_id
+        description: Unique identifier of the consumer wallet.
+        data_type: STRING
+        data_tests:
+          - not_null
+
+      - name: currency
+        description: Currency of the wallet balance.
+        data_type: STRING
+        data_tests:
+          - not_null
+
+      - name: balance_eur
+        description: Recorded wallet balance in EUR.
+        data_type: NUMERIC(38, 9)
+        data_tests:
+          - not_null
+
+      - name: previous_balance_eur
+        description: >
+          Previous recorded wallet balance in EUR.
+          NULL for the first observed balance state.
+        data_type: NUMERIC(38, 9)
+
+      - name: balance_change_eur
+        description: >
+          Difference between the current and previous recorded
+          wallet balance. NULL for the first observed balance state.
+        data_type: NUMERIC(38, 9)
+
+      - name: from_date
+        description: >
+          Timestamp from which the recorded wallet balance
+          becomes effective.
+        data_type: TIMESTAMP
+        data_tests:
+          - not_null
+
+      - name: to_date
+        description: >
+          Timestamp at which the recorded wallet balance
+          stops being effective. NULL indicates an open-ended
+          balance state.
+        data_type: TIMESTAMP

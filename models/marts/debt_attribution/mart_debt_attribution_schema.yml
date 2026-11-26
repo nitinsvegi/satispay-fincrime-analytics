@@ -1,0 +1,107 @@
+version: 2
+
+models:
+  - name: mart_debt_episode_attribution
+    description: >
+      Provides an overview of each recorded wallet debt episode, including how much debt was introduced, which payment channels
+      it can be attributed to and how much remains outstanding.
+      Combines estimated SDD debt attribution with direct attribution of non-SDD debt.
+
+    config:
+      meta:
+        grain: One row per consumer, wallet and debt episode.
+
+    columns:
+      - name: consumer_id
+        description: Unique identifier of the consumer.
+        data_type: string
+        data_tests:
+          - not_null
+
+      - name: wallet_id
+        description: Unique identifier of the wallet.
+        data_type: string
+        data_tests:
+          - not_null
+
+      - name: currency
+        description: Currency of the wallet.
+        data_type: string
+
+      - name: debt_episode_id
+        description: Sequential identifier of the debt episode within the wallet.
+        data_type: int64
+        data_tests:
+          - not_null
+
+      - name: episode_start_timestamp
+        description: Timestamp when the recorded wallet balance became negative.
+        data_type: timestamp
+
+      - name: episode_end_timestamp
+        description: Timestamp when the wallet returned to a non-negative balance.
+        data_type: timestamp
+
+      - name: is_start_truncated
+        description: Indicates whether the debt episode started before the available wallet history.
+        data_type: bool
+
+      - name: is_ongoing
+        description: Indicates whether the wallet was still in debt at the end of the available history.
+        data_type: bool
+
+      - name: failed_top_up_count
+        description: Number of failed top-up reversals recorded during negative balance states.
+        data_type: int64
+
+      - name: peak_debt_eur
+        description: Highest recorded debt during the episode.
+        data_type: numeric(38,9)
+
+      - name: opening_debt_eur
+        description: Debt already present at the beginning of the available wallet history.
+        data_type: numeric(38,9)
+
+      - name: sdd_reversal_debt_eur
+        description: Additional debt introduced by failed SDD top-up reversals.
+        data_type: numeric(38,9)
+
+      - name: other_incremental_debt_eur
+        description: Additional debt introduced by movements other than failed SDD reversals.
+        data_type: numeric(38,9)
+
+      - name: gross_debt_eur
+        description: >
+          Sum of opening debt and all debt increases during the episode,
+          before accounting for repayments.
+        data_type: numeric(38,9)
+
+      - name: merchant_debt_eur
+        description: Debt attributed to merchant payments.
+        data_type: numeric(38,9)
+
+      - name: p2p_debt_eur
+        description: Debt attributed to consumer-to-consumer payments.
+        data_type: numeric(38,9)
+
+      - name: savings_debt_eur
+        description: Debt attributed to savings deposits.
+        data_type: numeric(38,9)
+
+      - name: other_channel_debt_eur
+        description: Debt attributed to other known payment channels.
+        data_type: numeric(38,9)
+
+      - name: unattributed_debt_eur
+        description: Incremental debt that could not be attributed to a known payment channel.
+        data_type: numeric(38,9)
+
+      - name: total_allocated_debt_eur
+        description: >
+          Total incremental debt covered by both attribution methods, including amounts without a known payment channel.
+          Excludes opening debt.
+        data_type: numeric(38,9)
+
+      - name: closing_debt_eur
+        description: Outstanding debt at the last observed state of the episode.
+        data_type: numeric(38,9)

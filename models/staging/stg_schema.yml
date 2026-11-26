@@ -1,0 +1,320 @@
+version: 2
+
+models:
+
+  # --------------------------------------
+  # stg_c1__wallet_balance_history
+  # --------------------------------------
+  - name: stg_c1__wallet_balance_history
+    description: >
+      Standardized wallet balance history for Challenge 1.
+      Each row represents a balance state for a consumer's wallet over a defined time interval. 
+      Amounts are converted from cents to euros.
+
+    columns:
+      - name: consumer_id
+        description: Unique identifier of the consumer.
+        data_type: STRING
+        data_tests:
+          - not_null
+
+      - name: wallet_id
+        description: Unique identifier of the consumer's wallet.
+        data_type: STRING
+        data_tests:
+          - not_null
+
+      - name: balance_eur
+        description: Recorded wallet balance in euros.
+        data_type: NUMERIC
+        data_tests:
+          - not_null
+
+      - name: currency
+        description: Currency in which the wallet balance is denominated.
+        data_type: STRING
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ['EUR']
+
+      - name: from_date
+        description: Timestamp from which the wallet balance state is effective.
+        data_type: TIMESTAMP
+        data_tests:
+          - not_null
+
+      - name: to_date
+        description: >
+          Timestamp at which the wallet balance state ends.
+          A NULL value indicates the latest open-ended balance state.
+        data_type: TIMESTAMP
+
+  # --------------------------------------
+  # stg_c1__recoveries
+  # --------------------------------------
+  - name: stg_c1__recoveries
+    description: >
+      Standardized wallet debt recovery transactions for Challenge 1.
+      Each row represents a recovery attempt, including its amount, transaction status, SDD status and lifecycle timestamps.
+      Monetary amounts are converted from cents to euros.
+
+    columns:
+      - name: top_up_id
+        description: Unique identifier of the recovery transaction.
+        data_type: STRING
+        data_tests:
+          - not_null
+          - unique
+
+      - name: consumer_id
+        description: Identifier of the consumer associated with the recovery.
+        data_type: STRING
+        data_tests:
+          - not_null
+
+      - name: amount_eur
+        description: Recovery transaction amount in euros.
+        data_type: NUMERIC
+        data_tests:
+          - not_null
+
+      - name: status
+        description: Status of the recovery transaction.
+        data_type: STRING
+        data_tests:
+          - not_null
+
+      - name: top_up_request_date
+        description: Timestamp at which the recovery was requested.
+        data_type: TIMESTAMP
+        data_tests:
+          - not_null
+
+      - name: top_up_done_date
+        description: Timestamp at which the recovery amount was credited to the wallet.
+        data_type: TIMESTAMP
+
+      - name: top_up_failure_date
+        description: Timestamp at which the recovery transaction failed.
+        data_type: TIMESTAMP
+
+      - name: sdd_status
+        description: Status of the associated SEPA Direct Debit transaction.
+        data_type: STRING
+        data_tests:
+          - not_null
+
+      - name: max_returnable_date
+        description: Maximum returnable timestamp of the SDD transaction.
+        data_type: TIMESTAMP
+
+      - name: r_message_code
+        description: Return message code associated with the SDD transaction.
+        data_type: STRING
+
+      - name: r_message_reason
+        description: Reason associated with the SDD return message.
+        data_type: STRING
+
+  # --------------------------------------
+  # stg_c2__wallet_history
+  # --------------------------------------
+  - name: stg_c2__wallet_history
+    description: >
+      Standardized wallet balance history for Challenge 2.
+      Each row represents a balance state for a consumer's wallet over a defined time interval. 
+      Amounts are standardized to NUMERIC for financial precision.
+
+    columns:
+      - name: consumer_id
+        description: Unique identifier of the consumer.
+        data_type: STRING
+        data_tests:
+          - not_null
+
+      - name: wallet_id
+        description: Unique identifier of the consumer's wallet.
+        data_type: STRING
+        data_tests:
+          - not_null
+
+      - name: balance_eur
+        description: Recorded wallet balance in euros.
+        data_type: NUMERIC
+        data_tests:
+          - not_null
+
+      - name: currency
+        description: >
+          Currency derived from the source balance_eur column.
+          All wallet balances are denominated in EUR.
+        data_type: STRING
+
+      - name: from_date
+        description: Timestamp from which the wallet balance state is effective.
+        data_type: TIMESTAMP
+        data_tests:
+          - not_null
+
+      - name: to_date
+        description: >
+          Timestamp at which the wallet balance state ends.
+          A NULL value indicates the latest open-ended balance state.
+        data_type: TIMESTAMP
+
+  # --------------------------------------
+  # stg_c2__top_ups
+  # --------------------------------------
+  - name: stg_c2__top_ups
+    description: >
+      Standardized incoming wallet funding transactions for Challenge 2.
+      Each row represents a top-up transaction, including its funding source, destination, amount, transaction status and
+      SDD lifecycle details. 
+      Amounts are standardized to NUMERIC for financial precision.
+
+    columns:
+      - name: consumer_id
+        description: Identifier of the consumer associated with the top-up.
+        data_type: STRING
+        data_tests:
+          - not_null
+
+      - name: top_up_id
+        description: Unique identifier of the top-up transaction.
+        data_type: STRING
+        data_tests:
+          - not_null
+          - unique
+
+      - name: type
+        description: Type of top-up transaction.
+        data_type: STRING
+        data_tests:
+          - not_null
+
+      - name: status
+        description: Status of the top-up transaction.
+        data_type: STRING
+        data_tests:
+          - not_null
+
+      - name: status_detail
+        description: Additional information about the transaction status.
+        data_type: STRING
+
+      - name: source_type
+        description: Type of funding source associated with the top-up.
+        data_type: STRING
+        data_tests:
+          - not_null
+
+      - name: destination_type
+        description: Type of destination receiving the top-up amount.
+        data_type: STRING
+        data_tests:
+          - not_null
+
+      - name: amount_eur
+        description: Top-up transaction amount in euros.
+        data_type: NUMERIC
+        data_tests:
+          - not_null
+
+      - name: top_up_request_date
+        description: Timestamp at which the top-up was requested.
+        data_type: TIMESTAMP
+        data_tests:
+          - not_null
+
+      - name: top_up_done_date
+        description: Timestamp at which the top-up amount was credited.
+        data_type: TIMESTAMP
+
+      - name: top_up_failure_date
+        description: Timestamp at which the top-up transaction failed.
+        data_type: TIMESTAMP
+
+      - name: sdd_status
+        description: Status of the associated SDD transaction as recorded by the source.
+        data_type: STRING
+        data_tests:
+          - not_null
+
+      - name: sdd_execution_date
+        description: Timestamp at which the SDD transaction was executed.
+        data_type: TIMESTAMP
+
+      - name: sdd_settlement_date
+        description: Date on which the SDD transaction was settled.
+        data_type: DATE
+
+      - name: sdd_max_returnable_date
+        description: Maximum returnable timestamp of the SDD transaction.
+        data_type: TIMESTAMP
+
+      - name: r_message_code
+        description: Return message code associated with the SDD transaction.
+        data_type: STRING
+
+      - name: r_message_reason
+        description: Reason associated with the SDD return message.
+        data_type: STRING
+
+      - name: r_message_clearing_date
+        description: Timestamp associated with the clearing of the SDD return message.
+        data_type: TIMESTAMP
+
+  # --------------------------------------
+  # stg_c2__payments
+  # --------------------------------------
+  - name: stg_c2__payments
+    description: >
+      Standardized completed payment transactions for Challenge 2.
+      Each row represents a payment transaction, including its type, sender, receiver, monetary amount and creation timestamp.
+      Amounts are standardized to NUMERIC for financial precision.
+
+    columns:
+      - name: payment_id
+        description: Unique identifier of the payment transaction.
+        data_type: STRING
+        data_tests:
+          - not_null
+          - unique
+
+      - name: type
+        description: Type of payment transaction.
+        data_type: STRING
+        data_tests:
+          - not_null
+
+      - name: sender_id
+        description: Identifier of the entity initiating the payment.
+        data_type: STRING
+        data_tests:
+          - not_null
+
+      - name: sender_type
+        description: Type of entity initiating the payment.
+        data_type: STRING
+        data_tests:
+          - not_null
+
+      - name: receiver_id
+        description: Identifier of the entity receiving the payment.
+        data_type: STRING
+        data_tests:
+          - not_null
+
+      - name: total_amount_eur
+        description: Gross payment transaction amount in euros.
+        data_type: NUMERIC
+        data_tests:
+          - not_null
+
+      - name: created_date
+        description: Timestamp at which the payment transaction was created.
+        data_type: TIMESTAMP
+        data_tests:
+          - not_null

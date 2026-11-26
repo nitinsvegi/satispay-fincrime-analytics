@@ -1,0 +1,181 @@
+version: 2
+
+models:
+
+  # --------------------------------------
+  # int_failed_recovery_windows
+  # --------------------------------------
+  - name: int_failed_recovery_windows
+    description: >
+      Identifies failed recovery attempts and matches their credits and reversals to the corresponding wallet balance
+      movements using transaction amounts and timestamps.
+      Determines the period during which each failed recovery was active to support true wallet balance calculation.
+      
+    config:
+      meta:
+        grain:
+          - top_up_id
+
+    columns:
+      - name: top_up_id
+        description: Unique identifier of the failed recovery attempt.
+        data_type: STRING
+        data_tests:
+          - not_null
+          - unique
+
+      - name: consumer_id
+        description: Unique identifier of the consumer.
+        data_type: STRING
+        data_tests:
+          - not_null
+
+      - name: wallet_id
+        description: >
+          Identifier of the wallet associated with both the recovery credit and reversal. 
+        data_type: STRING
+        data_tests:
+          - not_null
+
+      - name: amount_eur
+        description: Amount provisionally credited and subsequently reversed in EUR.
+        data_type: NUMERIC(38, 9)
+        data_tests:
+          - not_null
+
+      - name: status
+        description: Final recovery transaction status.
+        data_type: STRING
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ['FAILED']
+
+      - name: sdd_status
+        description: Final SEPA Direct Debit status.
+        data_type: STRING
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ['FAILED']
+
+      - name: top_up_done_date
+        description: Original timestamp of the provisional recovery credit.
+        data_type: TIMESTAMP
+        data_tests:
+          - not_null
+
+      - name: top_up_failure_date
+        description: Original timestamp of the recovery failure.
+        data_type: TIMESTAMP
+        data_tests:
+          - not_null
+
+      - name: recovery_window_start
+        description: >
+          Wallet-effective timestamp at which the provisional recovery credit becomes available. 
+          Inclusive boundary of the failed recovery window.
+        data_type: TIMESTAMP
+        data_tests:
+          - not_null
+
+      - name: recovery_window_end
+        description: >
+          Wallet-effective timestamp at which the provisional recovery credit is reversed. 
+          Exclusive boundary of the failed recovery window.
+        data_type: TIMESTAMP
+        data_tests:
+          - not_null
+
+      - name: credit_match_count
+        description: >
+          Number of wallet balance movements matching the provisional recovery credit.
+        data_type: INT64
+        data_tests:
+          - not_null
+
+      - name: reversal_match_count
+        description: >
+          Number of wallet balance movements matching the failed recovery reversal.
+        data_type: INT64
+        data_tests:
+          - not_null
+
+  # --------------------------------------
+  # int_true_wallet_balance
+  # --------------------------------------
+  - name: int_true_wallet_balance
+    description: >
+      Calculates the true wallet balance at each historical balance state by subtracting the amount of active failed 
+      recovery credits from the recorded wallet balance while preserving all other wallet movements.
+
+    config:
+      meta:
+        grain:
+          - consumer_id
+          - wallet_id
+          - from_date
+
+    columns:
+      - name: consumer_id
+        description: Unique identifier of the consumer.
+        data_type: STRING
+        data_tests:
+          - not_null
+
+      - name: wallet_id
+        description: Unique identifier of the consumer wallet.
+        data_type: STRING
+        data_tests:
+          - not_null
+
+      - name: currency
+        description: Currency of the wallet balance.
+        data_type: STRING
+        data_tests:
+          - not_null
+
+      - name: recorded_balance_eur
+        description: >
+          Original wallet balance in EUR, including the impact of provisional recovery credits.
+        data_type: NUMERIC(38,9)
+        data_tests:
+          - not_null
+
+      - name: active_failed_recovery_count
+        description: >
+          Number of failed recoveries that have been credited but not yet reversed at the given wallet balance timestamp.
+        data_type: INT64
+        data_tests:
+          - not_null
+
+      - name: active_failed_recovery_amount_eur
+        description: >
+          Total original amount of failed recovery credits that have been credited but not yet reversed at
+          the effective wallet balance timestamp. This does not represent remaining unspent funds.
+        data_type: NUMERIC(38,9)
+        data_tests:
+          - not_null
+
+      - name: true_balance_eur
+        description: >
+          Retrospectively reconstructed wallet balance in EUR, calculated by subtracting the active failed recovery
+          amount from the recorded wallet balance.
+        data_type: NUMERIC(38,9)
+        data_tests:
+          - not_null
+
+      - name: from_date
+        description: >
+          Inclusive effective timestamp from which the wallet balance state is valid.
+        data_type: TIMESTAMP
+        data_tests:
+          - not_null
+
+      - name: to_date
+        description: >
+          Exclusive effective timestamp until which the wallet balance state is valid. NULL indicates
+          an open-ended balance state.
+        data_type: TIMESTAMP

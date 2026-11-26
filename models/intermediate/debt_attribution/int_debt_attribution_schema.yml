@@ -1,0 +1,458 @@
+version: 2
+
+models:
+
+
+  # --------------------------------------
+  # int_failed_top_up_windows
+  # --------------------------------------
+  - name: int_failed_top_up_windows
+    description: >
+      Identifies SDD-funded top-ups that were credited to a consumer's wallet but subsequently failed. 
+      Matches the original credit and reversal to wallet balance movements using the consumer identifier, signed movement amount
+      and a one-second timestamp tolerance.
+
+      Risk windows represent the period during which failed provisional funding was available, from the effective
+      wallet credit timestamp (inclusive) to the effective reversal timestamp (exclusive).
+
+    config:
+      meta:
+        grain: One row per failed top-up
+
+    columns:
+      - name: top_up_id
+        description: Unique identifier of the failed top-up.
+        data_type: STRING
+        data_tests:
+          - not_null
+          - unique
+
+      - name: consumer_id
+        description: Consumer associated with the failed top-up.
+        data_type: STRING
+        data_tests:
+          - not_null
+
+      - name: wallet_id
+        description: >
+          Wallet associated with both the uniquely matched credit and reversal movements.
+        data_type: STRING
+        data_tests:
+          - not_null
+
+      - name: amount_eur
+        description: Original provisional credit amount in EUR.
+        data_type: NUMERIC(38,9)
+        data_tests:
+          - not_null
+
+      - name: type
+        description: Source top-up transaction type.
+        data_type: STRING
+        data_tests:
+          - not_null
+
+      - name: source_type
+        description: Funding source of the top-up.
+        data_type: STRING
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ['IBAN']
+
+      - name: destination_type
+        description: Funding destination of the top-up.
+        data_type: STRING
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ['WALLET']
+
+      - name: status
+        description: Final top-up status.
+        data_type: STRING
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ['FAILED']
+
+      - name: sdd_status
+        description: Final SEPA Direct Debit status.
+        data_type: STRING
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ['FAILED']
+
+      - name: top_up_done_date
+        description: Source timestamp of the original credit.
+        data_type: TIMESTAMP
+        data_tests:
+          - not_null
+
+      - name: top_up_failure_date
+        description: Source timestamp of the top-up failure.
+        data_type: TIMESTAMP
+        data_tests:
+          - not_null
+
+      - name: risk_window_start
+        description: Wallet-effective provisional credit timestamp.
+        data_type: TIMESTAMP
+        data_tests:
+          - not_null
+
+      - name: risk_window_end
+        description: Wallet-effective provisional reversal timestamp.
+        data_type: TIMESTAMP
+        data_tests:
+          - not_null
+
+      - name: credit_match_count
+        description: Number of candidate wallet credit movements.
+        data_type: INT64
+        data_tests:
+          - not_null
+
+      - name: reversal_match_count
+        description: Number of candidate wallet reversal movements.
+        data_type: INT64
+        data_tests:
+          - not_null
+
+  # --------------------------------------
+  # int_wallet_movements
+  # --------------------------------------
+  - name: int_wallet_movements
+    description: >
+      Provides a chronological history of wallet movements by reconciling recorded balance changes with top-ups, failed
+      top-up reversals and outgoing payments. 
+      Preserves unmatched and ambiguous movements to maintain financial completeness and support downstream funding 
+      allocation.
+
+    config:
+      meta:
+        grain: One row per consumer, wallet and event timestamp.
+
+    columns:
+      - name: consumer_id
+        description: Unique identifier of the consumer.
+        data_type: STRING
+        data_tests:
+          - not_null
+
+      - name: wallet_id
+        description: Unique identifier of the consumer wallet.
+        data_type: STRING
+        data_tests:
+          - not_null
+
+      - name: currency
+        description: Currency of the wallet balance.
+        data_type: STRING
+
+      - name: event_sequence
+        description: Chronological sequence of movements within each wallet.
+        data_type: INT64
+
+      - name: event_timestamp
+        description: Timestamp when the wallet balance state became effective.
+        data_type: TIMESTAMP
+        data_tests:
+          - not_null
+
+      - name: transaction_timestamp
+        description: >
+          Transaction timestamp used for matching. Uses the validated wallet-effective timestamp for failed top-up credits and
+          reversals. Null for opening and unresolved movements.
+        data_type: TIMESTAMP
+
+      - name: transaction_id
+        description: >
+          Identifier of the matched top-up or payment.
+          Null when no unambiguous transaction match exists.
+        data_type: STRING
+
+      - name: event_type
+        description: >
+          Classification of the wallet movement as OPENING_BALANCE, TOP_UP_CREDIT, TOP_UP_FAILURE, PAYMENT or UNKNOWN_MOVEMENT.
+        data_type: STRING
+
+      - name: funding_type
+        description: >
+          Funding classification as GENUINE, PROVISIONAL, REVERSAL, OUTGOING, EXISTING_DEBT or UNKNOWN.
+        data_type: STRING
+
+      - name: transaction_channel
+        description: >
+          Source or destination channel of the matched transaction. UNATTRIBUTED when the channel cannot be established.
+        data_type: STRING
+
+      - name: match_status
+        description: >
+          Transaction reconciliation status classified as OPENING, MATCHED, AMBIGUOUS or UNMATCHED.
+        data_type: STRING
+
+      - name: previous_balance_eur
+        description: >
+          Recorded wallet balance immediately before the movement.
+          Null for the opening balance.
+        data_type: NUMERIC(38,9)
+
+      - name: movement_amount_eur
+        description: >
+          Signed change in the wallet balance. Positive values represent inflows and negative values represent outflows. 
+          For the opening record, represents the initial recorded balance.
+        data_type: NUMERIC(38,9)
+
+      - name: balance_eur
+        description: Recorded wallet balance after the movement.
+        data_type: NUMERIC(38,9)
+
+  # --------------------------------------
+  # int_wallet_debt_episodes
+  # --------------------------------------
+  - name: int_wallet_debt_episodes
+    description: >
+      Identifies recorded negative wallet balance episodes and quantifies incremental debt associated with failed
+      SDD reversals and other wallet movements.
+
+    config:
+      meta:
+        grain: One row per consumer, wallet and recorded debt episode.
+
+    columns:
+      - name: consumer_id
+        data_type: STRING
+        description: Consumer identifier.
+        data_tests:
+          - not_null
+
+      - name: wallet_id
+        data_type: STRING
+        description: Wallet identifier.
+        data_tests:
+          - not_null
+
+      - name: currency
+        data_type: STRING
+        description: Wallet currency.
+
+      - name: debt_episode_id
+        data_type: INT64
+        description: Sequential recorded debt episode identifier.
+        data_tests:
+          - not_null
+
+      - name: episode_start_timestamp
+        data_type: TIMESTAMP
+        description: Start of the recorded negative balance episode.
+
+      - name: episode_end_timestamp
+        data_type: TIMESTAMP
+        description: Timestamp when the wallet returned to a non-negative balance. NULL indicates an ongoing debt episode.
+
+      - name: is_start_truncated
+        data_type: BOOL
+        description: Indicates debt already present at the start of the observed history.
+
+      - name: is_ongoing
+        data_type: BOOL
+        description: Indicates whether the debt episode remains outstanding.
+
+      - name: peak_debt_eur
+        data_type: NUMERIC(38,9)
+        description: Maximum recorded debt during the episode.
+
+      - name: failed_top_up_count
+        data_type: INT64
+        description: Number of failed SDD reversals during the episode.
+
+      - name: opening_debt_eur
+        data_type: NUMERIC(38,9)
+        description: Recorded debt present at the beginning of the observed history.
+
+      - name: sdd_reversal_debt_eur
+        data_type: NUMERIC(38,9)
+        description: Incremental recorded debt associated with failed SDD reversals.
+
+      - name: other_incremental_debt_eur
+        data_type: NUMERIC(38,9)
+        description: Incremental recorded debt associated with other wallet movements.
+
+      - name: closing_debt_eur
+        data_type: NUMERIC(38,9)
+        description: Outstanding recorded debt at the end of the observed episode.
+
+
+  # --------------------------------------
+  # int_sdd_debt_spending_attribution
+  # --------------------------------------
+
+  - name: int_sdd_debt_spending_attribution
+    description: >
+        Estimates how much debt from failed SDD top-ups can be attributed to outgoing wallet movements during the risk window.
+        Spending within overlapping risk windows is split proportionally across failed top-ups.
+        Any remaining debt is retained as unattributed.
+
+    config:
+      meta:
+        grain: >
+          One row per consumer, wallet, failed top-up and candidate outgoing movement, with residual unexplained debt records
+          where applicable.
+
+    columns:
+      - name: consumer_id
+        description: Consumer identifier.
+        data_type: STRING
+        data_tests:
+          - not_null
+
+      - name: wallet_id
+        description: Wallet identifier.
+        data_type: STRING
+        data_tests:
+          - not_null
+
+      - name: currency
+        description: Wallet currency.
+        data_type: STRING
+
+      - name: debt_episode_id
+        description: Recorded debt episode associated with the failed reversal.
+        data_type: INT64
+        data_tests:
+          - not_null
+
+      - name: failed_top_up_id
+        description: Failed SDD top-up identifier.
+        data_type: STRING
+        data_tests:
+          - not_null
+
+      - name: reversal_timestamp
+        description: Wallet-effective timestamp of the failed top-up reversal.
+        data_type: TIMESTAMP
+
+      - name: payment_event_sequence
+        description: >
+          Chronological identifier of the outgoing wallet movement.
+          Null for unexplained debt records.
+        data_type: INT64
+
+      - name: payment_id
+        description: >
+          Matched payment identifier where available.
+          Null for unmatched movements and unexplained debt records.
+        data_type: STRING
+
+      - name: payment_channel
+        description: >
+          Spending channel associated with the outgoing movement, or UNATTRIBUTED where the channel cannot be identified.
+        data_type: STRING
+
+      - name: payment_timestamp
+        description: Wallet-effective timestamp of the outgoing movement.
+        data_type: TIMESTAMP
+
+      - name: match_status
+        description: Transaction reconciliation status of the outgoing movement.
+        data_type: STRING
+
+      - name: attribution_type
+        description: >
+          SPENDING_ATTRIBUTION for estimated spending origins or UNEXPLAINED_DEBT for residual reversal debt.
+        data_type: STRING
+
+      - name: spending_eur
+        description: >
+          Original outgoing movement amount in EUR. Non-additive across overlapping failed top-ups.
+        data_type: NUMERIC(38,9)
+
+      - name: weighted_spending_eur
+        description: >
+          Candidate spending capacity assigned to a failed top-up after accounting for overlapping risk windows.
+        data_type: NUMERIC(38,9)
+
+      - name: attributed_debt_eur
+        description: >
+          Estimated incremental reversal debt attributed to an outgoing movement or retained as unexplained debt, in EUR.
+        data_type: NUMERIC(38,9)
+
+  # --------------------------------------
+  # int_non_sdd_debt_attribution
+  # --------------------------------------
+  - name: int_non_sdd_debt_attribution
+    description: >
+      Direct attribution of wallet debt introduced by non-SDD movements to their corresponding payment channels.
+      Unmatched movements are retained as unattributed debt.
+
+    config:
+      meta:
+        grain: >
+          One row per consumer, wallet, debt episode and debt-increasing wallet movement.
+
+    columns:
+      - name: consumer_id
+        description: Unique identifier of the consumer.
+        data_type: string
+        data_tests:
+          - not_null
+
+      - name: wallet_id
+        description: Unique identifier of the wallet.
+        data_type: string
+        data_tests:
+          - not_null
+
+      - name: currency
+        description: Currency of the wallet.
+        data_type: string
+
+      - name: debt_episode_id
+        description: Identifier of the associated debt episode.
+        data_type: int64
+        data_tests:
+          - not_null
+
+      - name: event_sequence
+        description: Sequential identifier of the wallet movement.
+        data_type: int64
+        data_tests:
+          - not_null
+
+      - name: event_timestamp
+        description: Timestamp of the debt-increasing wallet movement.
+        data_type: timestamp
+
+      - name: transaction_id
+        description: Identifier of the matched transaction, if available.
+        data_type: string
+
+      - name: event_type
+        description: Classification of the wallet movement.
+        data_type: string
+
+      - name: payment_channel
+        description: Payment channel responsible for the incremental debt, if known.
+        data_type: string
+
+      - name: match_status
+        description: Transaction reconciliation status of the wallet movement.
+        data_type: string
+
+      - name: attribution_type
+        description: Indicates direct payment attribution or unexplained debt.
+        data_type: string
+
+      - name: movement_amount_eur
+        description: Signed amount of the original wallet movement in EUR.
+        data_type: numeric(38,9)
+
+      - name: attributed_debt_eur
+        description: Incremental recorded debt introduced by the wallet movement.
+        data_type: numeric(38,9)
